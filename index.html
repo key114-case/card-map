@@ -975,8 +975,8 @@ function renderList() {
     restLines(card).forEach(line => add(line, true));
     if (rest.mostly) add('절반 이상 휴무·확인', true);
     if ($('day').value === '0') {
-      if (card.weekend) add(`주말 휴무 ${card.weekend}세대`);
-      if (card.sunday) add(`일요일 휴무 ${card.sunday}세대`);
+      if (card.weekend) add(`주말 휴무 ${card.weekend}세대`, true);
+      if (card.sunday) add(`일요일 휴무 ${card.sunday}세대`, true);
       if (card.check) add(`일요일 확인 ${card.check}세대`);
     }
     const on = isPicked(card.no);
