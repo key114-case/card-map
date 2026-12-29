@@ -6,6 +6,11 @@
   <title>회차별 구역카드 지도</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b65c2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="구역카드">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <style>
@@ -28,6 +33,10 @@
       outline: 3px solid #7db4ee; outline-offset: 1px;
     }
 
+    .install { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 18px; background: var(--accent-soft); font-size: 14px; }
+    .install span { flex: 1; }
+    .install .btn { min-height: 36px; }
+    .install > button:last-child { width: 40px; height: 40px; border: 0; background: none; font-size: 22px; line-height: 1; color: var(--muted); }
     .top {
       display: flex; align-items: center; gap: 20px;
       padding: 10px 18px; background: #fff; border-bottom: 1px solid var(--line);
@@ -161,6 +170,11 @@
   </style>
 </head>
 <body>
+  <div id="installBar" class="install" hidden>
+    <span id="installText">앱으로 설치하면 아이콘을 눌러 바로 열 수 있습니다.</span>
+    <button id="installButton" class="btn primary" type="button">설치</button>
+    <button id="installClose" type="button" aria-label="설치 안내 닫기">×</button>
+  </div>
   <header class="top">
     <h1>회차별 구역카드</h1>
     <nav id="rounds" class="rounds" aria-label="회차 선택 (여러 개 가능)"></nav>
@@ -1384,8 +1398,65 @@ $('connectForm').addEventListener('submit', event => {
 });
 
 restoreChoice();
+/* ───────── 앱 설치 ───────── */
+
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isKakao = /KAKAOTALK/i.test(navigator.userAgent);
+const isInstalled = matchMedia('(display-mode: standalone)').matches ||
+  navigator.standalone === true;
+let installPrompt = null;
+
+/* 아이폰은 설치 정보를 연결하면 링크의 # 뒤 글자를 잃을 수 있어 제외합니다. */
+if (!inAppsScript && !isApple) {
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = 'manifest.webmanifest';
+  document.head.appendChild(link);
+}
+
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  installPrompt = event;
+});
+window.addEventListener('appinstalled', () => { $('installBar').hidden = true; });
+
+function showInstallBar() {
+  let closed = false;
+  try { closed = localStorage.getItem('cardMapInstallClosed') === '1'; } catch (ignore) { /* 저장 불가 */ }
+  $('installBar').hidden = inAppsScript || isInstalled || closed;
+  if (isKakao) {
+    $('installText').textContent = '카카오톡 안에서는 설치할 수 없습니다. 인터넷 브라우저로 열어 주세요.';
+    $('installButton').textContent = '브라우저로 열기';
+  }
+}
+
+$('installButton').addEventListener('click', async () => {
+  if (isKakao) {
+    location.href = 'kakaotalk:' + '/' + '/web/openExternal?url=' + encodeURIComponent(location.href);
+    return;
+  }
+  if (installPrompt) {
+    const prompt = installPrompt;
+    installPrompt = null;
+    prompt.prompt();
+    const choice = await prompt.userChoice;
+    if (choice.outcome === 'accepted') $('installBar').hidden = true;
+    return;
+  }
+  $('installText').textContent = isApple
+    ? '사파리의 공유 버튼(네모에 위쪽 화살표)을 누르고 "홈 화면에 추가"를 고르세요.'
+    : '브라우저 메뉴(⋮ 또는 ≡)에서 "앱 설치"나 "홈 화면에 추가"를 고르세요.';
+  $('installButton').hidden = true;
+});
+$('installClose').addEventListener('click', () => {
+  $('installBar').hidden = true;
+  try { localStorage.setItem('cardMapInstallClosed', '1'); } catch (ignore) { /* 저장 불가 */ }
+});
+
 async function start() {
   if (inAppsScript || await findAppId()) {
+    showInstallBar();
     load();
     return;
   }
