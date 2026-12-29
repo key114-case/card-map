@@ -584,24 +584,67 @@ map.on('moveend', () => {
 const inAppsScript = typeof google !== 'undefined' &&
   !!(google.script && google.script.run);
 let appId = '';
+let linkTag = ''; /* 주소의 # 뒤에 붙는 글자. 짧은 코드이거나 배포 ID입니다. */
+
+/* 짧은 링크의 8글자 코드로만 풀 수 있게 잠근 웹 앱 주소입니다. */
+const LOCKED_ID = 'byCMUvuJ3qzPzwEad4Aa9971fgxq61C/01MWXp4UnWj2bm4q8NZt7mmd4Yb1xHKxCdjlB0yBy7Xhn21mxIPcxrtiJ0L7N7fBsGp41LiqvXOTtU6DJYDZXVvMBQua2bSnlF55Na7xzkbZOAEb4En4W7NR+eY=';
+
+async function unlockId(code) {
+  try {
+    const bytes = Uint8Array.from(atob(LOCKED_ID), c => c.charCodeAt(0));
+    const base = await crypto.subtle.importKey(
+      'raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: bytes.slice(0, 16), iterations: 600000 },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: bytes.slice(16, 28) }, key, bytes.slice(28));
+    return readAppId(new TextDecoder().decode(plain));
+  } catch (ignore) {
+    return ''; /* 코드가 틀림 */
+  }
+}
 
 function readAppId(text) {
   const match = String(text || '').match(/AKfy[\w-]{20,}/);
   return match ? match[0] : '';
 }
 
-function setAppId(id) {
+function setAppId(id, tag) {
   appId = id;
-  history.replaceState(null, '', '#' + id);
-  try { localStorage.setItem('cardMapAppId', id); } catch (ignore) { /* 저장 불가 */ }
+  linkTag = tag || id;
+  history.replaceState(null, '', '#' + linkTag);
+  try {
+    localStorage.setItem('cardMapAppId', id);
+    localStorage.setItem('cardMapTag', linkTag);
+  } catch (ignore) { /* 저장 불가 */ }
 }
 
-function findAppId() {
-  let saved = '';
-  try { saved = localStorage.getItem('cardMapAppId'); } catch (ignore) { /* 저장 불가 */ }
-  const id = readAppId(location.hash) || readAppId(saved);
-  if (id) setAppId(id);
-  return id;
+async function findAppId() {
+  let savedId = '';
+  let savedTag = '';
+  try {
+    savedId = readAppId(localStorage.getItem('cardMapAppId'));
+    savedTag = localStorage.getItem('cardMapTag') || '';
+  } catch (ignore) { /* 저장 불가 */ }
+
+  const direct = readAppId(location.hash);
+  if (direct) {
+    setAppId(direct);
+    return direct;
+  }
+
+  const code = location.hash.slice(1).toLowerCase();
+  if (/^[a-z0-9]{8}$/.test(code)) {
+    const id = code === savedTag && savedId ? savedId : await unlockId(code);
+    if (id) {
+      setAppId(id, code);
+      return id;
+    }
+  }
+
+  if (savedId) setAppId(savedId, savedTag);
+  return savedId;
 }
 
 async function server(name, ...args) {
@@ -1325,7 +1368,7 @@ $('day').value = today === 'Sat' ? '6' : today === 'Sun' ? '7' : '0';
 
 $('shareSection').hidden = inAppsScript;
 $('copyShare').addEventListener('click', () =>
-  copyText(location.origin + location.pathname + '#' + appId, '링크를 복사했습니다.'));
+  copyText(location.origin + location.pathname + '#' + linkTag, '링크를 복사했습니다.'));
 
 $('connect').addEventListener('cancel', event => event.preventDefault());
 $('connectForm').addEventListener('submit', event => {
@@ -1341,11 +1384,15 @@ $('connectForm').addEventListener('submit', event => {
 });
 
 restoreChoice();
-if (inAppsScript || findAppId()) load();
-else {
+async function start() {
+  if (inAppsScript || await findAppId()) {
+    load();
+    return;
+  }
   $('syncTime').textContent = '연결되지 않음';
   $('connect').showModal();
 }
+start();
 </script>
 </body>
 </html>
