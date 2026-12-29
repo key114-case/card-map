@@ -960,7 +960,9 @@ function renderList() {
     isHidden(card) && state.groups.has(card.groupCode) &&
     state.rounds.has(card.round) && !isPicked(card.no));
   $('hiddenNote').hidden = !hidden.length || state.tab !== 'all' || !!state.query;
-  $('hiddenNote').textContent = `휴무로 제외한 카드 ${hidden.length}장: ` +
+  const roundNames = Array.from(new Set(hidden.map(card => card.round)))
+    .sort((a, b) => a - b).join('·') + '회차';
+  $('hiddenNote').textContent = `${roundNames}에서 휴무로 제외한 카드 ${hidden.length}장: ` +
     hidden.map(card => card.no + '번').join(', ');
 
   const source = sortCards(state.tab === 'all' ? cards : state.picked);
