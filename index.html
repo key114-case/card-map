@@ -649,6 +649,25 @@ function errorText(error) {
     .replace(/^Error:\s*/, '');
 }
 
+/* ───────── 마지막 선택 기억 (이 기기에만 저장) ───────── */
+
+function saveChoice() {
+  try {
+    localStorage.setItem('cardMapChoice', JSON.stringify({
+      rounds: Array.from(state.rounds), groups: Array.from(state.groups)
+    }));
+  } catch (ignore) { /* 저장 불가 */ }
+}
+
+function restoreChoice() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('cardMapChoice')) || {};
+    const numbers = list => (Array.isArray(list) ? list : []).filter(Number.isInteger);
+    state.rounds = new Set(numbers(saved.rounds));
+    state.groups = new Set(numbers(saved.groups));
+  } catch (ignore) { /* 저장된 값 없음 */ }
+}
+
 /* ───────── 자료 불러오기 ───────── */
 
 async function load() {
@@ -659,7 +678,7 @@ async function load() {
 
     state.groups = state.groups || new Set();
     const codes = new Set(data.cards.map(card => card.groupCode));
-    if (codes.size && (!state.groups || !state.groups.size)) {
+    if (codes.size && !Array.from(state.groups).some(code => codes.has(code))) {
       state.groups = new Set(HOUSE_GROUPS.filter(code => codes.has(code)));
       if (!state.groups.size) state.groups = new Set(codes);
     }
@@ -669,7 +688,8 @@ async function load() {
 
     state.rounds = new Set(Array.from(state.rounds || [])
       .filter(round => round <= data.maxRound));
-    if (!state.rounds.size) state.rounds.add(firstRound());
+    /* 기억한 회차가 모두 끝났으면 카드가 남은 가장 앞 회차를 켭니다. */
+    if (!visibleCards().length && !state.query) state.rounds = new Set([firstRound()]);
 
     renderMeta();
     render(true);
@@ -1120,6 +1140,7 @@ $('rounds').addEventListener('click', event => {
     toast('회차는 하나 이상 켜져 있어야 합니다.');
     return;
   }
+  saveChoice();
   render(true);
   showTab('all');
 });
@@ -1131,6 +1152,7 @@ $('groups').addEventListener('click', event => {
   clearSearch();
   if (state.groups.has(code)) state.groups.delete(code);
   else state.groups.add(code);
+  saveChoice();
   render(false);
 });
 
@@ -1243,7 +1265,6 @@ $('saveSettings').addEventListener('click', event =>
       maxRound: Number($('maxRound').value),
       absentDone: document.querySelector('[name=absent]:checked').value === '1'
     });
-    state.rounds = null;
     await load();
     return '저장했습니다.';
   }));
@@ -1280,7 +1301,6 @@ $('file').addEventListener('change', event => {
       const info = await server('adminOpen', state.pin);
       showMissing(info.missing);
       showDoorlock(info.doorlock);
-      state.rounds = null;
       await load();
       return reply.message;
     } finally {
@@ -1320,6 +1340,7 @@ $('connectForm').addEventListener('submit', event => {
   load();
 });
 
+restoreChoice();
 if (inAppsScript || findAppId()) load();
 else {
   $('syncTime').textContent = '연결되지 않음';
