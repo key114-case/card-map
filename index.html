@@ -119,29 +119,31 @@
     .panel summary { cursor: pointer; color: var(--accent); font-weight: 700; min-height: 28px; }
     .panel p { margin: 0 0 10px; }
     .panel form { display: flex; gap: 8px; margin-top: 8px; }
-    .panel input, .panel select, .names input {
+    .panel input, .panel select, .names textarea {
       width: 100%; min-width: 0; min-height: 44px; padding: 0 11px; border: 1px solid #b9c7d5;
       border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px;
     }
     .panel .btn { min-height: 44px; }
     #leaderMsg { margin: 8px 0 0; color: #b3400a; }
-    .when-auto { display: flex; justify-content: space-between; align-items: center; min-height: 32px; margin-bottom: 8px; }
-    .when-auto button { min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--accent); text-decoration: underline; }
-    .when { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-bottom: 10px; }
-    .who { display: block; }
-    .when label, .who { font-size: 13px; color: var(--muted); }
+    .panel .who { display: flex; align-items: center; gap: 12px; font-size: 15px; white-space: nowrap; }
     .names { grid-column: 1 / -1; }
-    .names.given { padding: 9px 12px; border-radius: 8px; background: #e6f4ec; color: #0d5b3f; font-size: 14px; }
-    .names.given b { margin-left: 6px; font-size: 16px; }
+    .names.given { display: flex; gap: 10px; padding: 9px 12px; border-radius: 8px; background: #e6f4ec; color: #0d5b3f; font-size: 14px; line-height: 24px; }
+    .names.given > span:first-child { flex: none; }
+    /* 이름이 여러 줄이 되어도 첫 이름 아래에 맞춰 나란히 놓습니다. */
+    .people { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 16px; font-weight: 700; }
+    .people > span { min-width: 3em; }
+    .log-row .people { line-height: 24px; }
     .name-row { display: flex; gap: 8px; }
     .card .name-row .btn { min-height: 44px; padding: 0 16px; }
     .acts { display: flex; flex-direction: column; gap: 6px; }
     .card .acts .btn { align-self: stretch; }
     .card .assign { border-color: var(--accent); color: var(--accent); font-weight: 700; }
-    .names input:focus { border: 2px solid var(--accent); outline: 0; }
+    .names textarea { display: block; padding-top: 9px; padding-bottom: 9px; line-height: 1.5; resize: none; overflow: hidden; word-break: keep-all; }
+    .names textarea:focus { border: 2px solid var(--accent); outline: 0; }
     .recent { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .recent button { min-height: 40px; padding: 0 13px; border: 1px solid #b9c7d5; border-radius: 20px; background: #fff; font-size: 15px; }
     .savebar { padding: 12px 14px; border-top: 1px solid var(--line); background: #fff; }
+    .savebar .danger { background: #b3400a; border-color: #b3400a; }
     .savebar .btn { width: 100%; min-height: 50px; font-weight: 700; }
     .log { border-bottom: 1px solid var(--line); }
     .log-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; background: #fff; text-align: left; }
@@ -274,14 +276,6 @@
         </details>
       </div>
       <div id="assignForm" class="panel" hidden>
-        <p id="editNote" hidden><b>저장된 배정을 보고 있습니다.</b><br>고친 뒤 저장하면 이 기록이 바뀝니다. 봉사 날짜를 바꾸면 새 기록으로 저장됩니다.
-          <button id="removeAssign" type="button" style="display:block;min-height:36px;padding:0;border:0;background:none;color:#b3400a;text-decoration:underline">이 기록 삭제</button></p>
-        <div class="when-auto"><span>봉사 날짜 <b id="whenText"></b></span>
-          <button id="changeWhen" type="button">바꾸기</button></div>
-        <div id="whenInputs" class="when" hidden>
-          <label>봉사 날짜<input id="assignDate" type="date"></label>
-          <label>시간<select id="assignPeriod"><option>오전</option><option>오후</option><option>저녁</option></select></label>
-        </div>
         <label class="who">인도자 이름<input id="assignLeader" type="text" maxlength="30" autocomplete="off"></label>
       </div>
       <div id="logSearchBox" class="panel" hidden>
@@ -667,7 +661,7 @@ const state = {
 
 const leader = {
   token: '', sheets: null, known: [], names: new Map(), checks: new Map(),
-  editId: '', editDate: '', manualWhen: false, typing: 0, open: '', format: 'address', previewSheet: null,
+  editId: '', editDate: '', editPeriod: '', typing: 0, open: '', format: 'address', previewSheet: null,
   loading: false, restored: false
 };
 try {
@@ -1073,11 +1067,12 @@ function renderList() {
   const assigning = !!(leader.typing || leader.editId ||
     state.picked.some(card => cardNames(card.no)));
   $('assignForm').hidden = $('saveBar').hidden =
-    !leading || state.tab !== 'picked' || !state.picked.length || !assigning;
+    !leading || state.tab !== 'picked' || !assigning;
   document.body.classList.toggle('saving', !$('saveBar').hidden);
-  if (!$('assignForm').hidden) updateWhen();
-  $('editNote').hidden = !leader.editId;
-  $('saveAssign').textContent = leader.editId ? '고친 내용 저장' : '배정 저장';
+  const emptied = !!leader.editId && !state.picked.length;
+  $('assignForm').hidden = $('assignForm').hidden || emptied;
+  $('saveAssign').classList.toggle('danger', emptied);
+  $('saveAssign').textContent = saveLabel();
   $('logSearchBox').hidden = !leading || state.tab !== 'log';
 
   if (state.tab === 'log') {
@@ -1102,6 +1097,11 @@ function renderList() {
     hidden.map(card => card.no + '번').join(', ');
 
   const source = sortCards(state.tab === 'all' ? cards : state.picked);
+  if (emptied && state.tab === 'picked') {
+    $('list').innerHTML = '<div class="empty"><b>카드를 모두 뺐습니다</b><br>' +
+      '아래 버튼을 누르면 이 배정이<br>기록에서 지워집니다.</div>';
+    return;
+  }
   if (!source.length) {
     $('list').innerHTML = '<div class="empty">' + (state.tab === 'all'
       ? state.query ? '검색한 카드가 없습니다.' : '고른 회차에 남은 카드가 없습니다.'
@@ -1236,14 +1236,23 @@ function toggle(no) {
     state.picked = state.picked.filter(card => card.no !== no);
   } else {
     const card = state.data.cards.find(item => item.no === no);
-    if (card) state.picked.push(card);
+    if (card) {
+      leaveEmptied();
+      state.picked.push(card);
+    }
   }
   saveDraft();
   markPicked();
   renderList();
 }
 
+/* 저장된 배정의 카드를 모두 뺀 뒤 새로 담으면 예전 기록을 고치지 않고 새 배정으로 시작합니다. */
+function leaveEmptied() {
+  if (!state.picked.length) leader.editId = leader.editDate = leader.editPeriod = '';
+}
+
 function pickNear(count) {
+  leaveEmptied();
   let from = state.picked.filter(card => card.lat).pop() || map.getCenter();
   const pool = visibleCards()
     .filter(card => card.lat && !card.personal && !isPicked(card.no) &&
@@ -1415,25 +1424,22 @@ function saveDraft() {
   if (!leader.token) return;
   try {
     localStorage.setItem('cardMapDraft', JSON.stringify({
-      day: todayText(), manualWhen: leader.manualWhen, editId: leader.editId, editDate: leader.editDate,
+      day: todayText(), editId: leader.editId, editDate: leader.editDate, editPeriod: leader.editPeriod,
       cards: state.picked.map(card => card.stub ? card : { no: card.no }),
-      names: Array.from(leader.names),
-      date: $('assignDate').value, period: $('assignPeriod').value
+      names: Array.from(leader.names)
     }));
   } catch (ignore) { /* 저장 불가 */ }
 }
 
-/* 배정하다가 앱이 닫혀도 그날 안에는 그대로 이어서 보여줍니다.
-   봉사 날짜를 뒤로 정했으면 그 날짜까지 기억하고, 지나면 지웁니다. */
+/* 배정하다가 앱이 닫혀도 그날 안에는 그대로 이어서 보여주고, 날이 지나면 지웁니다. */
 function restoreDraft() {
   if (leader.restored) return;
   leader.restored = true;
-  setWhen(todayText(), nowPeriod());
   if (!leader.token) return;
   try {
     const draft = JSON.parse(localStorage.getItem('cardMapDraft'));
     if (!draft || !draft.cards.length) return;
-    if (draft.day < todayText() && draft.date < todayText()) {
+    if (draft.day < todayText()) {
       localStorage.removeItem('cardMapDraft');
       return;
     }
@@ -1443,9 +1449,8 @@ function restoreDraft() {
     leader.names = new Map(draft.names);
     leader.editId = draft.editId || '';
     leader.editDate = draft.editDate || '';
-    leader.manualWhen = !!draft.manualWhen;
+    leader.editPeriod = draft.editPeriod || draft.period || '';
     if (state.picked.length) {
-      setWhen(draft.date, draft.period);
       state.tab = 'picked';
       document.querySelectorAll('[data-tab]').forEach(button =>
         button.setAttribute('aria-selected', String(button.dataset.tab === 'picked')));
@@ -1460,9 +1465,7 @@ function clearDraft() {
   state.picked = [];
   leader.names = new Map();
   leader.typing = 0;
-  leader.editId = leader.editDate = '';
-  leader.manualWhen = false;
-  setWhen(todayText(), nowPeriod());
+  leader.editId = leader.editDate = leader.editPeriod = '';
   try { localStorage.removeItem('cardMapDraft'); } catch (ignore) { /* 저장 불가 */ }
 }
 
@@ -1477,21 +1480,8 @@ function nowPeriod() {
   return hour < 12 ? '오전' : hour < 18 ? '오후' : '저녁';
 }
 
-function setWhen(date, period) {
-  $('assignDate').value = date;
-  $('assignPeriod').value = period;
-}
-
-/* 따로 바꾸지 않았으면 봉사 날짜와 시간은 지금 시각을 따릅니다. */
-function updateWhen() {
-  if (!leader.manualWhen && !leader.editId) setWhen(todayText(), nowPeriod());
-  const date = $('assignDate').value;
-  $('whenText').textContent = date
-    ? (date === todayText() ? '오늘, ' : '') +
-      dayTitle({ date: date, period: $('assignPeriod').value })
-    : '날짜를 골라 주세요';
-  $('whenInputs').hidden = !leader.manualWhen;
-  $('changeWhen').hidden = leader.manualWhen;
+function saveLabel() {
+  return !leader.editId ? '배정 저장' : state.picked.length ? '고친 내용 저장' : '이 배정 삭제';
 }
 
 function splitNames(value) {
@@ -1583,15 +1573,25 @@ function cardNames(no) {
 }
 
 /* 배정하기를 누른 카드에만 이름 칸을 보여주고, 나머지는 적은 이름만 보여줍니다. */
+function peopleHtml(names) {
+  return `<span class="people">${names.split(' ').map(name => `<span>${name}</span>`).join(' ')}</span>`;
+}
+
+/* 이름이 길어지면 적는 칸을 아래로 늘립니다. */
+function fitNames(input) {
+  input.style.height = 'auto';
+  input.style.height = input.scrollHeight + 2 + 'px';
+}
+
 function namesHtml(no) {
   const names = escapeHtml(cardNames(no));
   if (leader.typing !== no) {
-    return names ? `<div class="names given">봉사자 <b>${names}</b></div>` : '';
+    return names ? `<div class="names given"><span>봉사자</span>${peopleHtml(names)}</div>` : '';
   }
   return `<div class="names">
     <div class="name-row">
-      <input type="text" data-names="${no}" value="${names ? names + ' ' : ''}" enterkeyhint="done"
-        autocomplete="off" placeholder="이름을 띄어서 적으세요" aria-label="${no}번 봉사자 이름">
+      <textarea rows="1" data-names="${no}" enterkeyhint="done" autocomplete="off"
+        placeholder="이름을 띄어서 적으세요" aria-label="${no}번 봉사자 이름">${names ? names + ' ' : ''}</textarea>
       <button class="btn primary" type="button" data-done>확인</button>
     </div>
     <div class="recent"></div>
@@ -1619,6 +1619,7 @@ $('list').addEventListener('click', event => {
 });
 $('list').addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.isComposing && event.target.matches('[data-names]')) {
+    event.preventDefault();
     closeNames();
   }
 });
@@ -1638,13 +1639,21 @@ function showRecent(input) {
 }
 
 $('list').addEventListener('focusin', event => {
-  if (event.target.matches('[data-names]')) showRecent(event.target);
+  if (!event.target.matches('[data-names]')) return;
+  fitNames(event.target);
+  showRecent(event.target);
 });
 $('list').addEventListener('input', event => {
   const input = event.target.closest('[data-names]');
   if (!input) return;
   leader.names.set(Number(input.dataset.names), input.value);
   saveDraft();
+  /* 한글을 치던 중의 엔터는 줄바꿈으로 들어오므로 여기서 마칩니다. */
+  if (event.inputType === 'insertLineBreak') {
+    closeNames();
+    return;
+  }
+  fitNames(input);
   showRecent(input);
 });
 $('list').addEventListener('pointerdown', event => {
@@ -1653,7 +1662,7 @@ $('list').addEventListener('pointerdown', event => {
 $('list').addEventListener('click', event => {
   const button = event.target.closest('[data-name]');
   if (!button) return;
-  const input = button.closest('.names').querySelector('input');
+  const input = button.closest('.names').querySelector('textarea');
   const name = button.dataset.name;
   const words = splitNames(input.value);
   /* 이름을 치다가 고르면 치던 글자를 고른 이름으로 바꿉니다. */
@@ -1662,38 +1671,33 @@ $('list').addEventListener('click', event => {
   input.value = words.concat(name).join(' ') + ' ';
   leader.names.set(Number(input.dataset.names), input.value);
   saveDraft();
+  fitNames(input);
   showRecent(input);
 });
 
-['assignDate', 'assignPeriod'].forEach(id => $(id).addEventListener('change', () => {
-  updateWhen();
-  saveDraft();
-}));
-$('changeWhen').addEventListener('click', () => {
-  leader.manualWhen = true;
-  updateWhen();
-  saveDraft();
-});
 $('assignLeader').addEventListener('input', () => {
   try { localStorage.setItem('cardMapLeaderName', $('assignLeader').value); } catch (ignore) { /* 저장 불가 */ }
 });
 
 $('saveAssign').addEventListener('click', async event => {
   const button = event.currentTarget;
+  if (leader.editId && !state.picked.length) {
+    removeAssign(button);
+    return;
+  }
   const cards = sortCards(state.picked).map(card => ({
     no: card.no, names: splitNames(leader.names.get(card.no)).join(' ')
   }));
   const empty = cards.filter(card => !card.names).map(card => card.no + '번');
   if (empty.length && !confirm(`${empty.join(', ')}에 이름이 없습니다. 그대로 저장할까요?`)) return;
 
-  updateWhen();
   button.disabled = true;
   button.textContent = '저장 중…';
   try {
     const result = await leaderCall('leaderSave', {
-      /* 지난 배정을 불러와 날짜를 바꾸면 예전 기록은 그대로 두고 새로 저장합니다. */
-      id: $('assignDate').value === leader.editDate ? leader.editId : '', date: $('assignDate').value,
-      period: $('assignPeriod').value, leader: $('assignLeader').value, cards: cards
+      /* 봉사 날짜와 시간은 저장하는 순간으로 적고, 고칠 때는 처음 것을 그대로 둡니다. */
+      id: leader.editId, date: leader.editDate || todayText(),
+      period: leader.editPeriod || nowPeriod(), leader: $('assignLeader').value, cards: cards
     });
     setSheets(result.sheets);
     leader.open = result.id;
@@ -1708,7 +1712,7 @@ $('saveAssign').addEventListener('click', async event => {
     toast(errorText(error));
   } finally {
     button.disabled = false;
-    button.textContent = leader.editId ? '고친 내용 저장' : '배정 저장';
+    button.textContent = saveLabel();
   }
 });
 
@@ -1766,7 +1770,7 @@ function renderLog() {
         sheet.cards.map(card => `<label class="log-row">
           <input type="checkbox" data-act="one" value="${card.no}"${leader.checks.get(sheet.id).has(card.no) ? ' checked' : ''}>
           <span class="num">${card.no}번</span>
-          <span><b>${escapeHtml(card.names || '이름 없음')}</b>
+          <span>${card.names ? peopleHtml(escapeHtml(card.names)) : '<b>이름 없음</b>'}
             <small>${escapeHtml(card.address)}, ${card.houses}세대</small></span></label>`).join('') +
         `<div class="log-act">
           <button class="btn primary" type="button" data-act="preview"${count ? '' : ' disabled'}>미리 보고 보내기</button>
@@ -1819,7 +1823,7 @@ function loadSheet(sheet) {
   leader.names = new Map(sheet.cards.map(card => [card.no, card.names]));
   leader.editId = sheet.id;
   leader.editDate = sheet.date;
-  setWhen(sheet.date, sheet.period);
+  leader.editPeriod = sheet.period;
   $('assignLeader').value = sheet.leader;
   saveDraft();
   renderMarkers();
@@ -1861,8 +1865,7 @@ $('list').addEventListener('click', async event => {
   }
 });
 
-$('removeAssign').addEventListener('click', async event => {
-  const button = event.currentTarget;
+async function removeAssign(button) {
   if (!confirm('이 배정 기록을 삭제할까요? 되돌릴 수 없습니다.')) return;
   button.disabled = true;
   try {
@@ -1876,7 +1879,7 @@ $('removeAssign').addEventListener('click', async event => {
   } finally {
     button.disabled = false;
   }
-});
+}
 
 $('logSearch').addEventListener('input', () => {
   if (leader.sheets) renderLog();
