@@ -1773,7 +1773,7 @@ function renderLog() {
           <span>${card.names ? peopleHtml(escapeHtml(card.names)) : '<b>이름 없음</b>'}
             <small>${escapeHtml(card.address)}, ${card.houses}세대</small></span></label>`).join('') +
         `<div class="log-act">
-          <button class="btn primary" type="button" data-act="preview"${count ? '' : ' disabled'}>미리 보고 보내기</button>
+          <button class="btn primary" type="button" data-act="preview"${count ? '' : ' disabled'}>문자 카톡으로 배정보내기</button>
         </div>
         <div class="log-act sub">
           <button class="btn" type="button" data-act="edit" style="flex:1;min-height:46px">선택한 카드에서 보기</button>
