@@ -128,6 +128,13 @@
     .when { display: grid; grid-template-columns: 1.5fr 1fr 1.2fr; gap: 8px; }
     .when label { font-size: 13px; color: var(--muted); }
     .names { grid-column: 1 / -1; }
+    .names.given { padding: 9px 12px; border-radius: 8px; background: #e6f4ec; color: #0d5b3f; font-size: 14px; }
+    .names.given b { margin-left: 6px; font-size: 16px; }
+    .name-row { display: flex; gap: 8px; }
+    .card .name-row .btn { min-height: 44px; padding: 0 16px; }
+    .acts { display: flex; flex-direction: column; gap: 6px; }
+    .card .acts .btn { align-self: stretch; }
+    .card .assign { border-color: var(--accent); color: var(--accent); font-weight: 700; }
     .names input:focus { border: 2px solid var(--accent); outline: 0; }
     .recent { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .recent button { min-height: 40px; padding: 0 13px; border: 1px solid #b9c7d5; border-radius: 20px; background: #fff; font-size: 15px; }
@@ -652,7 +659,7 @@ const state = {
 
 const leader = {
   token: '', sheets: null, known: [], names: new Map(), checks: new Map(),
-  editId: '', open: '', format: 'address', previewSheet: null,
+  editId: '', typing: 0, open: '', format: 'address', previewSheet: null,
   loading: false, restored: false
 };
 try {
@@ -1054,8 +1061,11 @@ function renderList() {
   $('tools').hidden = state.tab === 'log';
   $('leaderLogin').hidden = leading || state.tab === 'all';
   if (state.tab === 'log') $('leaderDetails').open = true;
+  /* 날짜 칸과 저장 버튼은 배정을 시작한 뒤에만 보여줍니다. */
+  const assigning = !!(leader.typing || leader.editId ||
+    state.picked.some(card => cardNames(card.no)));
   $('assignForm').hidden = $('saveBar').hidden =
-    !leading || state.tab !== 'picked' || !state.picked.length;
+    !leading || state.tab !== 'picked' || !state.picked.length || !assigning;
   document.body.classList.toggle('saving', !$('saveBar').hidden);
   $('editNote').hidden = !leader.editId;
   $('logSearchBox').hidden = !leading || state.tab !== 'log';
@@ -1126,12 +1136,12 @@ function renderList() {
           `${card.round}회차 차례, 최근 방문 ${escapeHtml(lastText(card.last))}`}</p>
         <div class="tags">${tags.join('')}</div>
       </div>
-      <button class="btn${on ? '' : ' primary'}" type="button" data-pick="${card.no}">${on ? '빼기' : '담기'}</button>
-      ${leading && state.tab === 'picked' ? `<div class="names">
-        <input type="text" data-names="${card.no}" value="${escapeHtml(leader.names.get(card.no) || '')}"
-          autocomplete="off" placeholder="봉사자 이름 (띄어쓰기로 구분)" aria-label="${card.no}번 봉사자 이름">
-        <div class="recent"></div>
-      </div>` : ''}
+      <div class="acts">
+        <button class="btn${on ? '' : ' primary'}" type="button" data-pick="${card.no}">${on ? '빼기' : '담기'}</button>
+        ${leading && state.tab === 'picked' && leader.typing !== card.no
+          ? `<button class="btn assign" type="button" data-assign="${card.no}">${cardNames(card.no) ? '고치기' : '배정하기'}</button>` : ''}
+      </div>
+      ${leading && state.tab === 'picked' ? namesHtml(card.no) : ''}
     </article>`;
   }).join('');
 }
@@ -1211,6 +1221,8 @@ function isPicked(no) {
 
 function toggle(no) {
   if (isPicked(no)) {
+    if (leader.typing === no) leader.typing = 0;
+    leader.names.delete(no);
     state.picked = state.picked.filter(card => card.no !== no);
   } else {
     const card = state.data.cards.find(item => item.no === no);
@@ -1435,6 +1447,7 @@ function restoreDraft() {
 function clearDraft() {
   state.picked = [];
   leader.names = new Map();
+  leader.typing = 0;
   leader.editId = '';
   setWhen(todayText(), nowPeriod());
   try { localStorage.removeItem('cardMapDraft'); } catch (ignore) { /* 저장 불가 */ }
@@ -1531,6 +1544,51 @@ $('leaderForm').addEventListener('submit', async event => {
   }
 });
 
+function cardNames(no) {
+  return splitNames(leader.names.get(no)).join(' ');
+}
+
+/* 배정하기를 누른 카드에만 이름 칸을 보여주고, 나머지는 적은 이름만 보여줍니다. */
+function namesHtml(no) {
+  const names = escapeHtml(cardNames(no));
+  if (leader.typing !== no) {
+    return names ? `<div class="names given">봉사자 <b>${names}</b></div>` : '';
+  }
+  return `<div class="names">
+    <div class="name-row">
+      <input type="text" data-names="${no}" value="${names ? names + ' ' : ''}" enterkeyhint="done"
+        autocomplete="off" placeholder="이름을 띄어서 적으세요" aria-label="${no}번 봉사자 이름">
+      <button class="btn primary" type="button" data-done>확인</button>
+    </div>
+    <div class="recent"></div>
+  </div>`;
+}
+
+function closeNames() {
+  leader.typing = 0;
+  renderList();
+}
+
+$('list').addEventListener('click', event => {
+  if (event.target.closest('[data-done]')) {
+    closeNames();
+    return;
+  }
+  const button = event.target.closest('[data-assign]');
+  if (!button) return;
+  leader.typing = Number(button.dataset.assign);
+  renderList();
+  const input = document.querySelector('[data-names]');
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+  input.scrollIntoView({ block: 'center' });
+});
+$('list').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.isComposing && event.target.matches('[data-names]')) {
+    closeNames();
+  }
+});
+
 /* 이름 칸을 누르면 자주 쓴 이름 중 아직 배정하지 않은 이름을 보여줍니다. */
 function showRecent(input) {
   document.querySelectorAll('.recent').forEach(box => { box.innerHTML = ''; });
@@ -1540,7 +1598,7 @@ function showRecent(input) {
   const typed = /[\s,]$/.test(input.value) ? '' : splitNames(input.value).pop() || '';
   const names = leader.known.filter(name => !used.has(name));
   const matched = typed ? names.filter(name => name.startsWith(typed)) : [];
-  input.nextElementSibling.innerHTML = (matched.length ? matched : names).slice(0, 10)
+  input.closest('.names').querySelector('.recent').innerHTML = (matched.length ? matched : names).slice(0, 10)
     .map(name => `<button type="button" data-name="${escapeHtml(name)}">${escapeHtml(name)}</button>`)
     .join('');
 }
