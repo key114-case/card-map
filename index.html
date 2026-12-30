@@ -125,8 +125,11 @@
     }
     .panel .btn { min-height: 44px; }
     #leaderMsg { margin: 8px 0 0; color: #b3400a; }
-    .when { display: grid; grid-template-columns: 1.5fr 1fr 1.2fr; gap: 8px; }
-    .when label { font-size: 13px; color: var(--muted); }
+    .when-auto { display: flex; justify-content: space-between; align-items: center; min-height: 32px; margin-bottom: 8px; }
+    .when-auto button { min-height: 32px; padding: 0 4px; border: 0; background: none; color: var(--accent); text-decoration: underline; }
+    .when { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .who { display: block; }
+    .when label, .who { font-size: 13px; color: var(--muted); }
     .names { grid-column: 1 / -1; }
     .names.given { padding: 9px 12px; border-radius: 8px; background: #e6f4ec; color: #0d5b3f; font-size: 14px; }
     .names.given b { margin-left: 6px; font-size: 16px; }
@@ -271,12 +274,15 @@
         </details>
       </div>
       <div id="assignForm" class="panel" hidden>
-        <p id="editNote" hidden><b>저장된 배정을 보고 있습니다.</b><br>고친 뒤 저장하면 이 기록이 바뀝니다. 봉사 날짜를 바꾸면 새 기록으로 저장됩니다.</p>
-        <div class="when">
+        <p id="editNote" hidden><b>저장된 배정을 보고 있습니다.</b><br>고친 뒤 저장하면 이 기록이 바뀝니다. 봉사 날짜를 바꾸면 새 기록으로 저장됩니다.
+          <button id="removeAssign" type="button" style="display:block;min-height:36px;padding:0;border:0;background:none;color:#b3400a;text-decoration:underline">이 기록 삭제</button></p>
+        <div class="when-auto"><span>봉사 날짜 <b id="whenText"></b></span>
+          <button id="changeWhen" type="button">바꾸기</button></div>
+        <div id="whenInputs" class="when" hidden>
           <label>봉사 날짜<input id="assignDate" type="date"></label>
           <label>시간<select id="assignPeriod"><option>오전</option><option>오후</option><option>저녁</option></select></label>
-          <label>인도자<input id="assignLeader" type="text" maxlength="30" autocomplete="off"></label>
         </div>
+        <label class="who">인도자 이름<input id="assignLeader" type="text" maxlength="30" autocomplete="off"></label>
       </div>
       <div id="logSearchBox" class="panel" hidden>
         <input id="logSearch" type="text" autocomplete="off" placeholder="이름, 카드 번호, 날짜(12/30) 찾기" aria-label="배정 기록 찾기">
@@ -661,7 +667,7 @@ const state = {
 
 const leader = {
   token: '', sheets: null, known: [], names: new Map(), checks: new Map(),
-  editId: '', editDate: '', typing: 0, open: '', format: 'address', previewSheet: null,
+  editId: '', editDate: '', manualWhen: false, typing: 0, open: '', format: 'address', previewSheet: null,
   loading: false, restored: false
 };
 try {
@@ -1069,6 +1075,7 @@ function renderList() {
   $('assignForm').hidden = $('saveBar').hidden =
     !leading || state.tab !== 'picked' || !state.picked.length || !assigning;
   document.body.classList.toggle('saving', !$('saveBar').hidden);
+  if (!$('assignForm').hidden) updateWhen();
   $('editNote').hidden = !leader.editId;
   $('saveAssign').textContent = leader.editId ? '고친 내용 저장' : '배정 저장';
   $('logSearchBox').hidden = !leading || state.tab !== 'log';
@@ -1408,7 +1415,7 @@ function saveDraft() {
   if (!leader.token) return;
   try {
     localStorage.setItem('cardMapDraft', JSON.stringify({
-      day: todayText(), editId: leader.editId, editDate: leader.editDate,
+      day: todayText(), manualWhen: leader.manualWhen, editId: leader.editId, editDate: leader.editDate,
       cards: state.picked.map(card => card.stub ? card : { no: card.no }),
       names: Array.from(leader.names),
       date: $('assignDate').value, period: $('assignPeriod').value
@@ -1436,6 +1443,7 @@ function restoreDraft() {
     leader.names = new Map(draft.names);
     leader.editId = draft.editId || '';
     leader.editDate = draft.editDate || '';
+    leader.manualWhen = !!draft.manualWhen;
     if (state.picked.length) {
       setWhen(draft.date, draft.period);
       state.tab = 'picked';
@@ -1453,6 +1461,7 @@ function clearDraft() {
   leader.names = new Map();
   leader.typing = 0;
   leader.editId = leader.editDate = '';
+  leader.manualWhen = false;
   setWhen(todayText(), nowPeriod());
   try { localStorage.removeItem('cardMapDraft'); } catch (ignore) { /* 저장 불가 */ }
 }
@@ -1471,6 +1480,18 @@ function nowPeriod() {
 function setWhen(date, period) {
   $('assignDate').value = date;
   $('assignPeriod').value = period;
+}
+
+/* 따로 바꾸지 않았으면 봉사 날짜와 시간은 지금 시각을 따릅니다. */
+function updateWhen() {
+  if (!leader.manualWhen && !leader.editId) setWhen(todayText(), nowPeriod());
+  const date = $('assignDate').value;
+  $('whenText').textContent = date
+    ? (date === todayText() ? '오늘, ' : '') +
+      dayTitle({ date: date, period: $('assignPeriod').value })
+    : '날짜를 골라 주세요';
+  $('whenInputs').hidden = !leader.manualWhen;
+  $('changeWhen').hidden = leader.manualWhen;
 }
 
 function splitNames(value) {
@@ -1644,7 +1665,15 @@ $('list').addEventListener('click', event => {
   showRecent(input);
 });
 
-['assignDate', 'assignPeriod'].forEach(id => $(id).addEventListener('change', saveDraft));
+['assignDate', 'assignPeriod'].forEach(id => $(id).addEventListener('change', () => {
+  updateWhen();
+  saveDraft();
+}));
+$('changeWhen').addEventListener('click', () => {
+  leader.manualWhen = true;
+  updateWhen();
+  saveDraft();
+});
 $('assignLeader').addEventListener('input', () => {
   try { localStorage.setItem('cardMapLeaderName', $('assignLeader').value); } catch (ignore) { /* 저장 불가 */ }
 });
@@ -1657,6 +1686,7 @@ $('saveAssign').addEventListener('click', async event => {
   const empty = cards.filter(card => !card.names).map(card => card.no + '번');
   if (empty.length && !confirm(`${empty.join(', ')}에 이름이 없습니다. 그대로 저장할까요?`)) return;
 
+  updateWhen();
   button.disabled = true;
   button.textContent = '저장 중…';
   try {
@@ -1742,8 +1772,7 @@ function renderLog() {
           <button class="btn primary" type="button" data-act="preview"${count ? '' : ' disabled'}>미리 보고 보내기</button>
         </div>
         <div class="log-act sub">
-          <button class="btn" type="button" data-act="edit">선택한 카드에서 보기</button>
-          <button class="btn" type="button" data-act="remove">삭제</button>
+          <button class="btn" type="button" data-act="edit" style="flex:1;min-height:46px">선택한 카드에서 보기</button>
         </div>` : ''}
     </section>`;
   }).join('') : `<div class="empty">${leader.sheets.length
@@ -1829,19 +1858,23 @@ $('list').addEventListener('click', async event => {
     $('preview').showModal();
   } else if (action === 'edit') {
     loadSheet(sheet);
-  } else if (action === 'remove') {
-    if (!confirm(`${dayTitle(sheet)} 배정을 삭제할까요? 되돌릴 수 없습니다.`)) return;
-    button.disabled = true;
-    try {
-      setSheets(await leaderCall('leaderDelete', sheet.id));
-      if (leader.editId === sheet.id) leader.editId = '';
-      saveDraft();
-      renderList();
-      toast('삭제했습니다.');
-    } catch (error) {
-      button.disabled = false;
-      toast(errorText(error));
-    }
+  }
+});
+
+$('removeAssign').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  if (!confirm('이 배정 기록을 삭제할까요? 되돌릴 수 없습니다.')) return;
+  button.disabled = true;
+  try {
+    setSheets(await leaderCall('leaderDelete', leader.editId));
+    clearDraft();
+    markPicked();
+    showTab('log');
+    toast('삭제했습니다.');
+  } catch (error) {
+    toast(errorText(error));
+  } finally {
+    button.disabled = false;
   }
 });
 
