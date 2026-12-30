@@ -92,7 +92,7 @@
     .pin.on { opacity: 1; background: #fff; color: #111; border: 4px solid #111; width: 38px; height: 38px; z-index: 2; }
 
     aside { display: flex; flex-direction: column; min-height: 0; background: #fff; border-left: 1px solid var(--line); }
-    .tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
     .tabs button { min-height: 46px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-weight: 500; }
     .tabs button[aria-selected=true] { color: var(--accent); border-color: var(--accent); font-weight: 700; }
     .tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
@@ -114,6 +114,42 @@
     .tags span { padding: 1px 7px; border-radius: 4px; background: #eef2f6; font-size: 12px; }
     .tags .warn { background: #fdebd9; color: #8a3c00; }
     .card .btn { min-height: 36px; padding: 0 11px; font-size: 14px; align-self: start; }
+
+    .panel { padding: 14px; border-bottom: 1px solid var(--line); background: #f4f8fd; font-size: 14px; }
+    .panel summary { cursor: pointer; color: var(--accent); font-weight: 700; min-height: 28px; }
+    .panel p { margin: 0 0 10px; }
+    .panel form { display: flex; gap: 8px; margin-top: 8px; }
+    .panel input, .panel select, .names input {
+      width: 100%; min-width: 0; min-height: 44px; padding: 0 11px; border: 1px solid #b9c7d5;
+      border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px;
+    }
+    .panel .btn { min-height: 44px; }
+    #leaderMsg { margin: 8px 0 0; color: #b3400a; }
+    .when { display: grid; grid-template-columns: 1.5fr 1fr 1.2fr; gap: 8px; }
+    .when label { font-size: 13px; color: var(--muted); }
+    .names { grid-column: 1 / -1; }
+    .names input:focus { border: 2px solid var(--accent); outline: 0; }
+    .recent { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .recent button { min-height: 40px; padding: 0 13px; border: 1px solid #b9c7d5; border-radius: 20px; background: #fff; font-size: 15px; }
+    .savebar { padding: 12px 14px; border-top: 1px solid var(--line); background: #fff; }
+    .savebar .btn { width: 100%; min-height: 50px; font-weight: 700; }
+    .log { border-bottom: 1px solid var(--line); }
+    .log-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; background: #fff; text-align: left; }
+    .log-head[aria-expanded=true] { background: var(--accent-soft); }
+    .log-head b { display: block; font-size: 16px; }
+    .log-head small { font-size: 13px; color: var(--muted); }
+    .log-row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 14px; border-top: 1px solid #e6ecf1; cursor: pointer; }
+    .log-row input { width: 24px; height: 24px; flex: none; accent-color: var(--accent); }
+    .log-row .num { width: 46px; flex: none; color: var(--accent); font-weight: 700; }
+    .log-row b { display: block; font-weight: 700; }
+    .log-row small { font-size: 13px; color: var(--muted); }
+    .log-act { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 14px; border-top: 1px solid #e6ecf1; }
+    .log-act .primary { flex: 1; min-height: 46px; font-weight: 700; }
+    .log-act.sub { padding-top: 0; border: 0; }
+    .seg { display: flex; border: 1px solid #b9c7d5; border-radius: 8px; overflow: hidden; }
+    .seg button { flex: 1; min-height: 44px; border: 0; background: #fff; }
+    .seg button[aria-pressed=true] { background: var(--accent); color: #fff; font-weight: 700; }
+    #previewText { margin: 14px 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: #f7f9fb; font: inherit; font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
     dialog { width: min(560px, calc(100vw - 24px)); max-height: 90vh; padding: 0; border: 0; border-radius: 12px; color: var(--ink); }
     dialog::backdrop { background: rgba(15, 30, 45, .5); }
@@ -140,7 +176,7 @@
     #toast {
       position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 50;
       max-width: calc(100vw - 32px); padding: 11px 18px; border-radius: 8px;
-      background: #17283a; color: #fff; white-space: pre-line;
+      background: #17283a; color: #fff; white-space: pre-line; pointer-events: none;
     }
     dialog #dlgMsg { min-height: 21px; font-size: 14px; color: #b3400a; white-space: pre-line; }
 
@@ -162,6 +198,8 @@
       .map-box { height: 60vh; min-height: 300px; }
       #list { overflow: visible; min-height: 30vh; }
       #toMap.show { display: block; }
+      .saving #toMap { display: none; }
+      .savebar { position: sticky; bottom: 0; z-index: 30; }
       aside { border-left: 0; border-top: 1px solid var(--line); }
       .tabs button { min-height: 42px; }
       .tools { flex-wrap: nowrap; overflow-x: auto; padding: 8px 12px; }
@@ -194,8 +232,9 @@
       <div class="tabs" role="tablist">
         <button role="tab" data-tab="all" aria-selected="true"><span id="allLabel">회차별 카드</span> <span id="allCount"></span></button>
         <button role="tab" data-tab="picked" aria-selected="false">선택한 카드 <span id="pickCount"></span></button>
+        <button role="tab" data-tab="log" aria-selected="false">배정 기록</button>
       </div>
-      <div class="tools">
+      <div class="tools" id="tools">
         <select id="day" aria-label="휴무 카드 제외">
           <option value="0">모든 카드 보기</option>
           <option value="6">주말휴무 제외</option>
@@ -212,7 +251,29 @@
       </div>
       <div id="searchNote" role="status" hidden></div>
       <div id="hiddenNote" hidden></div>
+      <div id="leaderLogin" class="panel" hidden>
+        <details id="leaderDetails">
+          <summary>봉사자 배정하기 (인도자)</summary>
+          <form id="leaderForm">
+            <input id="leaderPin" type="password" inputmode="numeric" autocomplete="off" placeholder="인도자 PIN" aria-label="인도자 PIN">
+            <button class="btn primary">확인</button>
+          </form>
+          <p id="leaderMsg" role="status"></p>
+        </details>
+      </div>
+      <div id="assignForm" class="panel" hidden>
+        <p id="editNote" hidden><b>저장된 배정을 고치는 중입니다.</b></p>
+        <div class="when">
+          <label>봉사 날짜<input id="assignDate" type="date"></label>
+          <label>시간<select id="assignPeriod"><option>오전</option><option>오후</option><option>저녁</option></select></label>
+          <label>인도자<input id="assignLeader" type="text" maxlength="30" autocomplete="off"></label>
+        </div>
+      </div>
+      <div id="logSearchBox" class="panel" hidden>
+        <input id="logSearch" type="text" autocomplete="off" placeholder="이름, 카드 번호, 날짜(12/30) 찾기" aria-label="배정 기록 찾기">
+      </div>
       <div id="list"></div>
+      <div id="saveBar" class="savebar" hidden><button id="saveAssign" class="btn primary" type="button">배정 저장</button></div>
     </aside>
   </main>
 
@@ -233,6 +294,15 @@
           <h3>인도자에게 보낼 링크</h3>
           <p>이 링크로 열면 바로 지도가 나옵니다. 링크를 받은 사람은 누구나 볼 수 있습니다.</p>
           <button id="copyShare" class="btn primary" type="button">링크 복사</button>
+        </section>
+
+        <section>
+          <h3>인도자 PIN</h3>
+          <p>이 PIN을 넣은 사람만 봉사자 이름을 적고 볼 수 있습니다. PIN을 바꾸면 모든 인도자가 새 PIN을 다시 넣어야 합니다.</p>
+          <div class="row">
+            <input id="setLeaderPin" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="숫자 6자리 이상 권장" aria-label="인도자 PIN" style="width:190px">
+            <button id="saveLeaderPin" class="btn primary" type="button">PIN 저장</button>
+          </div>
         </section>
 
         <section>
@@ -302,6 +372,22 @@
   </dialog>
   <button id="toMap" class="btn primary" type="button">↑ 지도로</button>
   <div id="toast" role="status" hidden></div>
+
+  <dialog id="preview">
+    <div class="dlg">
+      <div class="dlg-head"><h2>미리 보기</h2><button id="closePreview" class="btn" type="button">닫기</button></div>
+      <div id="formatSeg" class="seg" role="group" aria-label="함께 넣을 내용">
+        <button type="button" data-format="names">이름만</button>
+        <button type="button" data-format="address">주소까지</button>
+        <button type="button" data-format="houses">세대수까지</button>
+      </div>
+      <pre id="previewText"></pre>
+      <div class="row">
+        <button id="previewCopy" class="btn primary" type="button" style="flex:1;min-height:48px">복사하기</button>
+        <button id="previewShare" class="btn" type="button" style="flex:1;min-height:48px" hidden>카톡·문자로 보내기</button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="connect">
     <form id="connectForm" class="dlg">
@@ -564,6 +650,18 @@ const state = {
   picked: [], tab: 'all', query: '', markers: new Map(), pin: ''
 };
 
+const leader = {
+  token: '', sheets: null, known: [], names: new Map(), checks: new Map(),
+  editId: '', open: '', format: 'address', previewSheet: null,
+  loading: false, restored: false
+};
+try {
+  leader.token = localStorage.getItem('cardMapLeader') || '';
+  const format = localStorage.getItem('cardMapFormat');
+  if (['names', 'address', 'houses'].includes(format)) leader.format = format;
+  $('assignLeader').value = localStorage.getItem('cardMapLeaderName') || '';
+} catch (ignore) { /* 저장된 값 없음 */ }
+
 const map = new maplibregl.Map({
   container: 'map',
   center: [126.911, 37.552],
@@ -741,13 +839,15 @@ async function load() {
     }
 
     const byNo = new Map(data.cards.map(card => [card.no, card]));
-    state.picked = state.picked.map(card => byNo.get(card.no)).filter(Boolean);
+    state.picked = state.picked
+      .map(card => byNo.get(card.no) || (card.stub ? card : null)).filter(Boolean);
 
     state.rounds = new Set(Array.from(state.rounds || [])
       .filter(round => round <= data.maxRound));
     /* 기억한 회차가 모두 끝났으면 카드가 남은 가장 앞 회차를 켭니다. */
     if (!visibleCards().length && !state.query) state.rounds = new Set([firstRound()]);
 
+    restoreDraft();
     renderMeta();
     render(true);
   } catch (error) {
@@ -950,6 +1050,22 @@ function renderList() {
   $('pickCount').textContent = state.picked.length;
   $('copy').disabled = $('clear').disabled = !state.picked.length;
 
+  const leading = !!leader.token;
+  $('tools').hidden = state.tab === 'log';
+  $('leaderLogin').hidden = leading || state.tab === 'all';
+  if (state.tab === 'log') $('leaderDetails').open = true;
+  $('assignForm').hidden = $('saveBar').hidden =
+    !leading || state.tab !== 'picked' || !state.picked.length;
+  document.body.classList.toggle('saving', !$('saveBar').hidden);
+  $('editNote').hidden = !leader.editId;
+  $('logSearchBox').hidden = !leading || state.tab !== 'log';
+
+  if (state.tab === 'log') {
+    $('hiddenNote').hidden = true;
+    renderLog();
+    return;
+  }
+
   if (!state.data.total) {
     $('list').innerHTML = '<div class="empty">카드현황이 아직 없습니다.<br>' +
       '오른쪽 위 설정에서 첫 갱신을 해 주세요.</div>';
@@ -1006,10 +1122,16 @@ function renderList() {
         <p class="homes"><span style="color:inherit">전체 <b>${card.houses}세대</b></span><span${card.locked ? ' class="lock"' : ''}>도어락 <b>${card.locked}세대</b></span>${
           rest.off ? `<span class="lock">휴무 <b>${rest.off}세대</b></span>` : ''}${
           rest.check ? `<span class="lock">확인 필요 <b>${rest.check}세대</b></span>` : ''}</p>
-        <p>${card.round}회차 차례, 최근 방문 ${escapeHtml(lastText(card.last))}</p>
+        <p>${card.stub ? '지금 지도에는 없는 카드' :
+          `${card.round}회차 차례, 최근 방문 ${escapeHtml(lastText(card.last))}`}</p>
         <div class="tags">${tags.join('')}</div>
       </div>
       <button class="btn${on ? '' : ' primary'}" type="button" data-pick="${card.no}">${on ? '빼기' : '담기'}</button>
+      ${leading && state.tab === 'picked' ? `<div class="names">
+        <input type="text" data-names="${card.no}" value="${escapeHtml(leader.names.get(card.no) || '')}"
+          autocomplete="off" placeholder="봉사자 이름 (띄어쓰기로 구분)" aria-label="${card.no}번 봉사자 이름">
+        <div class="recent"></div>
+      </div>` : ''}
     </article>`;
   }).join('');
 }
@@ -1094,6 +1216,7 @@ function toggle(no) {
     const card = state.data.cards.find(item => item.no === no);
     if (card) state.picked.push(card);
   }
+  saveDraft();
   markPicked();
   renderList();
 }
@@ -1109,6 +1232,7 @@ function pickNear(count) {
     from = pool.shift();
     state.picked.push(from);
   }
+  saveDraft();
   markPicked();
   showTab('picked');
 }
@@ -1134,7 +1258,7 @@ async function copyText(text, message) {
   } catch (ignore) {
     const area = document.createElement('textarea');
     area.value = text;
-    ($('admin').open ? $('admin') : document.body).appendChild(area);
+    (document.querySelector('dialog[open]') || document.body).appendChild(area);
     area.select();
     const ok = document.execCommand('copy');
     area.remove();
@@ -1216,7 +1340,19 @@ $('groups').addEventListener('click', event => {
 });
 
 document.querySelectorAll('[data-tab]').forEach(button =>
-  button.addEventListener('click', () => showTab(button.dataset.tab)));
+  button.addEventListener('click', async () => {
+    const tab = button.dataset.tab;
+    showTab(tab);
+    if (tab === 'all' || !leader.token) return;
+    await loadSheets();
+    if (tab === 'log' && !leader.open && leader.sheets) {
+      const first = leader.sheets.find(sheet => sheet.date === todayText());
+      if (first) {
+        leader.open = first.id;
+        renderList();
+      }
+    }
+  }));
 $('sort').addEventListener('change', renderList);
 $('day').addEventListener('change', () => {
   clearSearch();
@@ -1230,7 +1366,8 @@ $('list').addEventListener('click', event => {
   if (button) toggle(Number(button.dataset.pick));
 });
 $('clear').addEventListener('click', () => {
-  state.picked = [];
+  if (leader.names.size && !confirm('담은 카드와 적은 이름을 모두 비울까요?')) return;
+  clearDraft();
   markPicked();
   renderList();
 });
@@ -1249,6 +1386,434 @@ window.addEventListener('scroll', () => {
 }, { passive: true });
 $('toMap').addEventListener('click', () =>
   window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+/* ───────── 봉사자 배정 (인도자) ───────── */
+
+function saveDraft() {
+  if (!leader.token) return;
+  try {
+    localStorage.setItem('cardMapDraft', JSON.stringify({
+      day: todayText(), editId: leader.editId,
+      cards: state.picked.map(card => card.stub ? card : { no: card.no }),
+      names: Array.from(leader.names),
+      date: $('assignDate').value, period: $('assignPeriod').value
+    }));
+  } catch (ignore) { /* 저장 불가 */ }
+}
+
+/* 배정하다가 앱이 닫혀도 그날 안에는 그대로 이어서 보여줍니다.
+   봉사 날짜를 뒤로 정했으면 그 날짜까지 기억하고, 지나면 지웁니다. */
+function restoreDraft() {
+  if (leader.restored) return;
+  leader.restored = true;
+  setWhen(todayText(), nowPeriod());
+  if (!leader.token) return;
+  try {
+    const draft = JSON.parse(localStorage.getItem('cardMapDraft'));
+    if (!draft || !draft.cards.length) return;
+    if (draft.day < todayText() && draft.date < todayText()) {
+      localStorage.removeItem('cardMapDraft');
+      return;
+    }
+    state.picked = draft.cards.map(saved => saved.stub
+      ? saved : state.data.cards.find(card => card.no === saved.no)).filter(Boolean);
+    const gone = draft.cards.map(card => card.no).filter(no => !isPicked(no));
+    leader.names = new Map(draft.names);
+    leader.editId = draft.editId || '';
+    if (state.picked.length) {
+      setWhen(draft.date, draft.period);
+      state.tab = 'picked';
+      document.querySelectorAll('[data-tab]').forEach(button =>
+        button.setAttribute('aria-selected', String(button.dataset.tab === 'picked')));
+      loadSheets();
+    }
+    toast((state.picked.length ? '배정하던 카드를 이어서 보여드립니다.' : '') +
+      (gone.length ? `\n지도에서 빠진 카드는 제외했습니다: ${gone.join(', ')}번` : ''));
+  } catch (ignore) { /* 저장된 것 없음 */ }
+}
+
+function clearDraft() {
+  state.picked = [];
+  leader.names = new Map();
+  leader.editId = '';
+  setWhen(todayText(), nowPeriod());
+  try { localStorage.removeItem('cardMapDraft'); } catch (ignore) { /* 저장 불가 */ }
+}
+
+function todayText() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+}
+
+function nowPeriod() {
+  const hour = Number(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Seoul', hour: 'numeric', hourCycle: 'h23'
+  }).format(new Date()));
+  return hour < 12 ? '오전' : hour < 18 ? '오후' : '저녁';
+}
+
+function setWhen(date, period) {
+  $('assignDate').value = date;
+  $('assignPeriod').value = period;
+}
+
+function splitNames(value) {
+  return Array.from(new Set(String(value || '').split(/[\s,·/]+/).filter(Boolean)));
+}
+
+function dayTitle(sheet) {
+  const [year, month, day] = sheet.date.split('-').map(Number);
+  const week = '일월화수목금토'[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+  return (year === Number(todayText().slice(0, 4)) ? '' : year + '년 ') +
+    `${month}월 ${day}일 (${week}) ${sheet.period}`;
+}
+
+async function leaderCall(name, ...args) {
+  try {
+    return await server(name, leader.token, ...args);
+  } catch (error) {
+    if (/인도자 PIN을 다시/.test(errorText(error))) {
+      setLeaderToken('');
+      $('leaderDetails').open = true;
+      $('leaderMsg').textContent = '인도자 PIN이 바뀌었습니다. 새 PIN을 넣어 주세요.';
+      renderList();
+    }
+    throw error;
+  }
+}
+
+function setLeaderToken(token) {
+  leader.token = token;
+  if (!token) leader.sheets = null;
+  try {
+    if (token) localStorage.setItem('cardMapLeader', token);
+    else localStorage.removeItem('cardMapLeader');
+  } catch (ignore) { /* 저장 불가 */ }
+}
+
+function setSheets(sheets) {
+  leader.sheets = sheets;
+  const count = new Map();
+  sheets.forEach(sheet => sheet.cards.forEach(card =>
+    splitNames(card.names).forEach(name => count.set(name, (count.get(name) || 0) + 1))));
+  leader.known = Array.from(count).sort((a, b) => b[1] - a[1]).map(item => item[0]);
+}
+
+async function loadSheets() {
+  if (leader.loading || !leader.token) return;
+  leader.loading = true;
+  try {
+    setSheets(await leaderCall('leaderList'));
+  } catch (error) {
+    if (leader.token) toast(errorText(error));
+  } finally {
+    leader.loading = false;
+  }
+  if (state.tab === 'log') renderList();
+}
+
+$('leaderForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.submitter || $('leaderForm').querySelector('button');
+  button.disabled = true;
+  $('leaderMsg').textContent = '확인 중…';
+  try {
+    const result = await server('leaderLogin', $('leaderPin').value);
+    setLeaderToken(result.token);
+    setSheets(result.sheets);
+    $('leaderPin').value = '';
+    $('leaderMsg').textContent = '';
+    saveDraft();
+    renderList();
+  } catch (error) {
+    $('leaderMsg').textContent = errorText(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+/* 이름 칸을 누르면 자주 쓴 이름 중 아직 배정하지 않은 이름을 보여줍니다. */
+function showRecent(input) {
+  document.querySelectorAll('.recent').forEach(box => { box.innerHTML = ''; });
+  const used = new Set();
+  state.picked.forEach(card =>
+    splitNames(leader.names.get(card.no)).forEach(name => used.add(name)));
+  const typed = /[\s,]$/.test(input.value) ? '' : splitNames(input.value).pop() || '';
+  const names = leader.known.filter(name => !used.has(name));
+  const matched = typed ? names.filter(name => name.startsWith(typed)) : [];
+  input.nextElementSibling.innerHTML = (matched.length ? matched : names).slice(0, 10)
+    .map(name => `<button type="button" data-name="${escapeHtml(name)}">${escapeHtml(name)}</button>`)
+    .join('');
+}
+
+$('list').addEventListener('focusin', event => {
+  if (event.target.matches('[data-names]')) showRecent(event.target);
+});
+$('list').addEventListener('input', event => {
+  const input = event.target.closest('[data-names]');
+  if (!input) return;
+  leader.names.set(Number(input.dataset.names), input.value);
+  saveDraft();
+  showRecent(input);
+});
+$('list').addEventListener('pointerdown', event => {
+  if (event.target.closest('[data-name]')) event.preventDefault();
+});
+$('list').addEventListener('click', event => {
+  const button = event.target.closest('[data-name]');
+  if (!button) return;
+  const input = button.closest('.names').querySelector('input');
+  const name = button.dataset.name;
+  const words = splitNames(input.value);
+  /* 이름을 치다가 고르면 치던 글자를 고른 이름으로 바꿉니다. */
+  if (words.length && !/[\s,]$/.test(input.value) &&
+      name.startsWith(words[words.length - 1])) words.pop();
+  input.value = words.concat(name).join(' ') + ' ';
+  leader.names.set(Number(input.dataset.names), input.value);
+  saveDraft();
+  showRecent(input);
+});
+
+['assignDate', 'assignPeriod'].forEach(id => $(id).addEventListener('change', saveDraft));
+$('assignLeader').addEventListener('input', () => {
+  try { localStorage.setItem('cardMapLeaderName', $('assignLeader').value); } catch (ignore) { /* 저장 불가 */ }
+});
+
+$('saveAssign').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  const cards = sortCards(state.picked).map(card => ({
+    no: card.no, names: splitNames(leader.names.get(card.no)).join(' ')
+  }));
+  const empty = cards.filter(card => !card.names).map(card => card.no + '번');
+  if (empty.length && !confirm(`${empty.join(', ')}에 이름이 없습니다. 그대로 저장할까요?`)) return;
+
+  button.disabled = true;
+  button.textContent = '저장 중…';
+  try {
+    const result = await leaderCall('leaderSave', {
+      id: leader.editId, date: $('assignDate').value,
+      period: $('assignPeriod').value, leader: $('assignLeader').value, cards: cards
+    });
+    setSheets(result.sheets);
+    leader.open = result.id;
+    leader.checks.delete(result.id);
+    $('logSearch').value = '';
+    clearDraft();
+    markPicked();
+    showTab('log');
+    toast('배정을 저장했습니다.' + (result.repeated.length
+      ? '\n같은 날 다른 배정에도 있는 카드: ' + result.repeated.join(', ') : ''));
+  } catch (error) {
+    toast(errorText(error));
+  } finally {
+    button.disabled = false;
+    button.textContent = '배정 저장';
+  }
+});
+
+/* ───────── 배정 기록 ───────── */
+
+function checkedCards(sheet) {
+  if (!leader.checks.has(sheet.id)) {
+    leader.checks.set(sheet.id, new Set(sheet.cards.map(card => card.no)));
+  }
+  const checks = leader.checks.get(sheet.id);
+  return sheet.cards.filter(card => checks.has(card.no));
+}
+
+function findSheets() {
+  const word = $('logSearch').value.trim();
+  if (!word) return leader.sheets;
+  const date = word.match(/^(\d{1,2})\s*[/.월-]\s*(\d{1,2})\s*일?$/);
+  if (date) {
+    const tail = '-' + date[1].padStart(2, '0') + '-' + date[2].padStart(2, '0');
+    return leader.sheets.filter(sheet => sheet.date.endsWith(tail));
+  }
+  const number = word.match(/^(\d+)\s*번?$/);
+  if (number) {
+    return leader.sheets.filter(sheet =>
+      sheet.cards.some(card => card.no === Number(number[1])));
+  }
+  return leader.sheets.filter(sheet =>
+    [sheet.leader, dayTitle(sheet)].concat(sheet.cards.map(card => card.names + ' ' + card.address))
+      .some(text => text.includes(word)));
+}
+
+function renderLog() {
+  if (!leader.token) {
+    $('list').innerHTML = '<div class="empty">인도자 PIN을 넣으면<br>배정 기록을 볼 수 있습니다.</div>';
+    return;
+  }
+  if (!leader.sheets) {
+    $('list').innerHTML = '<div class="empty">배정 기록을 불러오고 있습니다…</div>';
+    loadSheets();
+    return;
+  }
+
+  const sheets = findSheets();
+  $('list').innerHTML = (sheets.length ? sheets.map(sheet => {
+    const open = sheet.id === leader.open;
+    const count = checkedCards(sheet).length;
+    return `<section class="log" data-log="${escapeHtml(sheet.id)}">
+      <button class="log-head" type="button" data-act="open" aria-expanded="${open}">
+        <span><b>${sheet.date === todayText() ? '오늘, ' : ''}${escapeHtml(dayTitle(sheet))}</b>
+          <small>${sheet.leader ? '인도자 ' + escapeHtml(sheet.leader) : '인도자 이름 없음'}</small></span>
+        <small>카드 ${sheet.cards.length}장</small>
+      </button>
+      ${open ? `<label class="log-row"><input type="checkbox" data-act="all"${count === sheet.cards.length ? ' checked' : ''}>
+          <span>모두 고르기</span></label>` +
+        sheet.cards.map(card => `<label class="log-row">
+          <input type="checkbox" data-act="one" value="${card.no}"${leader.checks.get(sheet.id).has(card.no) ? ' checked' : ''}>
+          <span class="num">${card.no}번</span>
+          <span><b>${escapeHtml(card.names || '이름 없음')}</b>
+            <small>${escapeHtml(card.address)}, ${card.houses}세대</small></span></label>`).join('') +
+        `<div class="log-act">
+          <button class="btn" type="button" data-act="preview"${count ? '' : ' disabled'}>미리 보기</button>
+          <button class="btn primary" type="button" data-act="copy"${count ? '' : ' disabled'}>고른 ${count}장 복사</button>
+        </div>
+        <div class="log-act sub">
+          <button class="btn" type="button" data-act="edit">고치기</button>
+          <button class="btn" type="button" data-act="reuse">새 배정으로 불러오기</button>
+          <button class="btn" type="button" data-act="remove">삭제</button>
+        </div>` : ''}
+    </section>`;
+  }).join('') : `<div class="empty">${leader.sheets.length
+    ? '찾는 배정이 없습니다.' : '저장한 배정이 없습니다.<br>카드를 담고 이름을 적어 저장하세요.'}</div>`) +
+    '<div class="empty"><button class="btn" type="button" data-act="logout">이 기기에서 인도자 기능 끄기</button></div>';
+}
+
+function assignText(sheet) {
+  const lines = [dayTitle(sheet) + ' 구역 배정'];
+  if (sheet.leader) lines.push('인도자 ' + sheet.leader);
+  if (leader.format === 'names') lines.push('');
+  checkedCards(sheet).forEach(card => {
+    if (leader.format !== 'names') lines.push('');
+    lines.push(`${card.no}번 ${card.names || '(이름 없음)'}`);
+    if (leader.format !== 'names') {
+      lines.push('  ' + card.address + (leader.format === 'houses' ? `, ${card.houses}세대` : ''));
+    }
+  });
+  return lines.join('\n');
+}
+
+function copyAssign(sheet) {
+  return copyText(assignText(sheet),
+    `${checkedCards(sheet).length}장을 복사했습니다.\n카톡이나 문자에 붙여 넣으세요.`);
+}
+
+function drawPreview() {
+  document.querySelectorAll('[data-format]').forEach(button =>
+    button.setAttribute('aria-pressed', String(button.dataset.format === leader.format)));
+  $('previewText').textContent = assignText(leader.previewSheet);
+}
+
+function loadSheet(sheet, edit) {
+  if (state.picked.length &&
+      !confirm('지금 담아 둔 카드를 비우고 이 배정을 불러올까요?')) return;
+  clearDraft();
+  state.picked = sheet.cards.map(card =>
+    state.data.cards.find(item => item.no === card.no) || {
+      no: card.no, stub: true, name: card.no + '번 카드', address: card.address,
+      houses: card.houses, groupCode: 0, group: '지도에 없음', round: 0, officialRound: 0,
+      status: '', last: '', progress: '', locked: 0, lockedDetail: '', weekend: 0,
+      sunday: 0, check: 0, restDetail: '', personal: false, lat: null, lng: null
+    });
+  leader.names = new Map(sheet.cards.map(card => [card.no, card.names]));
+  if (edit) {
+    leader.editId = sheet.id;
+    setWhen(sheet.date, sheet.period);
+    $('assignLeader').value = sheet.leader;
+  }
+  saveDraft();
+  renderMarkers();
+  showTab('picked');
+}
+
+$('list').addEventListener('change', event => {
+  const box = event.target.closest('[data-log]');
+  if (!box) return;
+  const sheet = leader.sheets.find(item => item.id === box.dataset.log);
+  const checks = leader.checks.get(sheet.id);
+  if (event.target.dataset.act === 'all') {
+    leader.checks.set(sheet.id, new Set(event.target.checked
+      ? sheet.cards.map(card => card.no) : []));
+  } else {
+    const no = Number(event.target.value);
+    if (event.target.checked) checks.add(no);
+    else checks.delete(no);
+  }
+  renderLog();
+});
+
+$('list').addEventListener('click', async event => {
+  const button = event.target.closest('button[data-act]');
+  if (!button) return;
+  const action = button.dataset.act;
+
+  if (action === 'logout') {
+    if (!confirm('이 기기에서 인도자 기능을 끌까요? 저장한 배정은 그대로 남습니다.')) return;
+    clearDraft();
+    setLeaderToken('');
+    markPicked();
+    renderList();
+    return;
+  }
+
+  const sheet = leader.sheets.find(item =>
+    item.id === button.closest('[data-log]').dataset.log);
+  if (action === 'open') {
+    leader.open = leader.open === sheet.id ? '' : sheet.id;
+    renderLog();
+  } else if (action === 'copy') {
+    copyAssign(sheet);
+  } else if (action === 'preview') {
+    leader.previewSheet = sheet;
+    drawPreview();
+    $('preview').showModal();
+  } else if (action === 'edit') {
+    loadSheet(sheet, true);
+  } else if (action === 'reuse') {
+    loadSheet(sheet, false);
+  } else if (action === 'remove') {
+    if (!confirm(`${dayTitle(sheet)} 배정을 삭제할까요? 되돌릴 수 없습니다.`)) return;
+    button.disabled = true;
+    try {
+      setSheets(await leaderCall('leaderDelete', sheet.id));
+      if (leader.editId === sheet.id) leader.editId = '';
+      saveDraft();
+      renderList();
+      toast('삭제했습니다.');
+    } catch (error) {
+      button.disabled = false;
+      toast(errorText(error));
+    }
+  }
+});
+
+$('logSearch').addEventListener('input', () => {
+  if (leader.sheets) renderLog();
+});
+$('formatSeg').addEventListener('click', event => {
+  const button = event.target.closest('[data-format]');
+  if (!button) return;
+  leader.format = button.dataset.format;
+  try { localStorage.setItem('cardMapFormat', leader.format); } catch (ignore) { /* 저장 불가 */ }
+  drawPreview();
+});
+$('closePreview').addEventListener('click', () => $('preview').close());
+$('previewCopy').addEventListener('click', async () => {
+  await copyAssign(leader.previewSheet);
+  $('preview').close();
+});
+$('previewShare').addEventListener('click', async () => {
+  try {
+    await navigator.share({ text: assignText(leader.previewSheet) });
+    $('preview').close();
+  } catch (error) {
+    if (error.name === 'AbortError') return; /* 보내지 않고 닫음 */
+    await copyAssign(leader.previewSheet);
+    $('preview').close();
+  }
+});
 
 /* ───────── 관리자 설정 ───────── */
 
@@ -1281,6 +1846,7 @@ $('pinForm').addEventListener('submit', event => {
     document.querySelector(
       `[name=absent][value="${info.settings.absentDone ? 1 : 0}"]`
     ).checked = true;
+    $('setLeaderPin').value = info.leaderPin;
     $('webUrl').value = info.webAppUrl;
     showSyncTools(info.webAppUrl);
     showMissing(info.missing);
@@ -1326,6 +1892,12 @@ $('saveSettings').addEventListener('click', event =>
     });
     await load();
     return '저장했습니다.';
+  }));
+
+$('saveLeaderPin').addEventListener('click', event =>
+  adminTask(event.currentTarget, '저장 중…', async () => {
+    await server('adminSaveLeaderPin', state.pin, $('setLeaderPin').value);
+    return '인도자 PIN을 저장했습니다.';
   }));
 
 $('saveUrl').addEventListener('click', event =>
@@ -1458,6 +2030,7 @@ $('installClose').addEventListener('click', () => {
 
 async function start() {
   if (inAppsScript || await findAppId()) {
+    $('previewShare').hidden = !navigator.share || isKakao;
     showInstallBar();
     load();
     return;
