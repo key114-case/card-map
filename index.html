@@ -144,6 +144,8 @@
     .log-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; background: #fff; text-align: left; }
     .log-head[aria-expanded=true] { background: var(--accent-soft); }
     .log-head b { display: block; font-size: 16px; }
+    .log-time { flex: none; text-align: right; }
+    .log-time b { color: var(--accent); }
     .log-head small { font-size: 13px; color: var(--muted); }
     .log-row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 14px; border-top: 1px solid #e6ecf1; cursor: pointer; }
     .log-row input { width: 24px; height: 24px; flex: none; accent-color: var(--accent); }
@@ -269,7 +271,7 @@
         </details>
       </div>
       <div id="assignForm" class="panel" hidden>
-        <p id="editNote" hidden><b>저장된 배정을 고치는 중입니다.</b></p>
+        <p id="editNote" hidden><b>저장된 배정을 보고 있습니다.</b><br>고친 뒤 저장하면 이 기록이 바뀝니다. 봉사 날짜를 바꾸면 새 기록으로 저장됩니다.</p>
         <div class="when">
           <label>봉사 날짜<input id="assignDate" type="date"></label>
           <label>시간<select id="assignPeriod"><option>오전</option><option>오후</option><option>저녁</option></select></label>
@@ -659,7 +661,7 @@ const state = {
 
 const leader = {
   token: '', sheets: null, known: [], names: new Map(), checks: new Map(),
-  editId: '', typing: 0, open: '', format: 'address', previewSheet: null,
+  editId: '', editDate: '', typing: 0, open: '', format: 'address', previewSheet: null,
   loading: false, restored: false
 };
 try {
@@ -1068,6 +1070,7 @@ function renderList() {
     !leading || state.tab !== 'picked' || !state.picked.length || !assigning;
   document.body.classList.toggle('saving', !$('saveBar').hidden);
   $('editNote').hidden = !leader.editId;
+  $('saveAssign').textContent = leader.editId ? '고친 내용 저장' : '배정 저장';
   $('logSearchBox').hidden = !leading || state.tab !== 'log';
 
   if (state.tab === 'log') {
@@ -1405,7 +1408,7 @@ function saveDraft() {
   if (!leader.token) return;
   try {
     localStorage.setItem('cardMapDraft', JSON.stringify({
-      day: todayText(), editId: leader.editId,
+      day: todayText(), editId: leader.editId, editDate: leader.editDate,
       cards: state.picked.map(card => card.stub ? card : { no: card.no }),
       names: Array.from(leader.names),
       date: $('assignDate').value, period: $('assignPeriod').value
@@ -1432,6 +1435,7 @@ function restoreDraft() {
     const gone = draft.cards.map(card => card.no).filter(no => !isPicked(no));
     leader.names = new Map(draft.names);
     leader.editId = draft.editId || '';
+    leader.editDate = draft.editDate || '';
     if (state.picked.length) {
       setWhen(draft.date, draft.period);
       state.tab = 'picked';
@@ -1448,7 +1452,7 @@ function clearDraft() {
   state.picked = [];
   leader.names = new Map();
   leader.typing = 0;
-  leader.editId = '';
+  leader.editId = leader.editDate = '';
   setWhen(todayText(), nowPeriod());
   try { localStorage.removeItem('cardMapDraft'); } catch (ignore) { /* 저장 불가 */ }
 }
@@ -1478,6 +1482,15 @@ function dayTitle(sheet) {
   const week = '일월화수목금토'[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
   return (year === Number(todayText().slice(0, 4)) ? '' : year + '년 ') +
     `${month}월 ${day}일 (${week}) ${sheet.period}`;
+}
+
+/* 처음 배정한 시각. 봉사 날짜와 다른 날에 배정했으면 날짜도 보여줍니다. */
+function assignedTime(sheet) {
+  const m = String(sheet.saved).match(/^(\d{4}-(\d\d)-(\d\d)) (\d\d):(\d\d)/);
+  if (!m) return '';
+  const hour = Number(m[4]);
+  return (m[1] === sheet.date ? '' : `${Number(m[2])}월 ${Number(m[3])}일 `) +
+    `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}:${m[5]}`;
 }
 
 async function leaderCall(name, ...args) {
@@ -1648,7 +1661,8 @@ $('saveAssign').addEventListener('click', async event => {
   button.textContent = '저장 중…';
   try {
     const result = await leaderCall('leaderSave', {
-      id: leader.editId, date: $('assignDate').value,
+      /* 지난 배정을 불러와 날짜를 바꾸면 예전 기록은 그대로 두고 새로 저장합니다. */
+      id: $('assignDate').value === leader.editDate ? leader.editId : '', date: $('assignDate').value,
       period: $('assignPeriod').value, leader: $('assignLeader').value, cards: cards
     });
     setSheets(result.sheets);
@@ -1664,7 +1678,7 @@ $('saveAssign').addEventListener('click', async event => {
     toast(errorText(error));
   } finally {
     button.disabled = false;
-    button.textContent = '배정 저장';
+    button.textContent = leader.editId ? '고친 내용 저장' : '배정 저장';
   }
 });
 
@@ -1714,8 +1728,8 @@ function renderLog() {
     return `<section class="log" data-log="${escapeHtml(sheet.id)}">
       <button class="log-head" type="button" data-act="open" aria-expanded="${open}">
         <span><b>${sheet.date === todayText() ? '오늘, ' : ''}${escapeHtml(dayTitle(sheet))}</b>
-          <small>${sheet.leader ? '인도자 ' + escapeHtml(sheet.leader) : '인도자 이름 없음'}</small></span>
-        <small>카드 ${sheet.cards.length}장</small>
+          <small>${sheet.leader ? '인도자 ' + escapeHtml(sheet.leader) : '인도자 이름 없음'}<br>카드 ${sheet.cards.length}장: ${sheet.cards.map(card => card.no).join(', ')}번</small></span>
+        <span class="log-time"><small>배정한 시각</small><b>${escapeHtml(assignedTime(sheet))}</b></span>
       </button>
       ${open ? `<label class="log-row"><input type="checkbox" data-act="all"${count === sheet.cards.length ? ' checked' : ''}>
           <span>모두 고르기</span></label>` +
@@ -1725,18 +1739,16 @@ function renderLog() {
           <span><b>${escapeHtml(card.names || '이름 없음')}</b>
             <small>${escapeHtml(card.address)}, ${card.houses}세대</small></span></label>`).join('') +
         `<div class="log-act">
-          <button class="btn" type="button" data-act="preview"${count ? '' : ' disabled'}>미리 보기</button>
-          <button class="btn primary" type="button" data-act="copy"${count ? '' : ' disabled'}>고른 ${count}장 복사</button>
+          <button class="btn primary" type="button" data-act="preview"${count ? '' : ' disabled'}>미리 보고 보내기</button>
         </div>
         <div class="log-act sub">
-          <button class="btn" type="button" data-act="edit">고치기</button>
-          <button class="btn" type="button" data-act="reuse">새 배정으로 불러오기</button>
+          <button class="btn" type="button" data-act="edit">선택한 카드에서 보기</button>
           <button class="btn" type="button" data-act="remove">삭제</button>
         </div>` : ''}
     </section>`;
   }).join('') : `<div class="empty">${leader.sheets.length
     ? '찾는 배정이 없습니다.' : '저장한 배정이 없습니다.<br>카드를 담고 이름을 적어 저장하세요.'}</div>`) +
-    '<div class="empty"><button class="btn" type="button" data-act="logout">이 기기에서 인도자 기능 끄기</button></div>';
+    '<div style="height:80px"></div>'; /* 지도로 버튼에 마지막 줄이 가리지 않게 띄웁니다. */
 }
 
 function assignText(sheet) {
@@ -1764,8 +1776,8 @@ function drawPreview() {
   $('previewText').textContent = assignText(leader.previewSheet);
 }
 
-function loadSheet(sheet, edit) {
-  if (state.picked.length &&
+function loadSheet(sheet) {
+  if (state.picked.length && leader.editId !== sheet.id &&
       !confirm('지금 담아 둔 카드를 비우고 이 배정을 불러올까요?')) return;
   clearDraft();
   state.picked = sheet.cards.map(card =>
@@ -1776,11 +1788,10 @@ function loadSheet(sheet, edit) {
       sunday: 0, check: 0, restDetail: '', personal: false, lat: null, lng: null
     });
   leader.names = new Map(sheet.cards.map(card => [card.no, card.names]));
-  if (edit) {
-    leader.editId = sheet.id;
-    setWhen(sheet.date, sheet.period);
-    $('assignLeader').value = sheet.leader;
-  }
+  leader.editId = sheet.id;
+  leader.editDate = sheet.date;
+  setWhen(sheet.date, sheet.period);
+  $('assignLeader').value = sheet.leader;
   saveDraft();
   renderMarkers();
   showTab('picked');
@@ -1807,30 +1818,17 @@ $('list').addEventListener('click', async event => {
   if (!button) return;
   const action = button.dataset.act;
 
-  if (action === 'logout') {
-    if (!confirm('이 기기에서 인도자 기능을 끌까요? 저장한 배정은 그대로 남습니다.')) return;
-    clearDraft();
-    setLeaderToken('');
-    markPicked();
-    renderList();
-    return;
-  }
-
   const sheet = leader.sheets.find(item =>
     item.id === button.closest('[data-log]').dataset.log);
   if (action === 'open') {
     leader.open = leader.open === sheet.id ? '' : sheet.id;
     renderLog();
-  } else if (action === 'copy') {
-    copyAssign(sheet);
   } else if (action === 'preview') {
     leader.previewSheet = sheet;
     drawPreview();
     $('preview').showModal();
   } else if (action === 'edit') {
-    loadSheet(sheet, true);
-  } else if (action === 'reuse') {
-    loadSheet(sheet, false);
+    loadSheet(sheet);
   } else if (action === 'remove') {
     if (!confirm(`${dayTitle(sheet)} 배정을 삭제할까요? 되돌릴 수 없습니다.`)) return;
     button.disabled = true;
